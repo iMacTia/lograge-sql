@@ -38,6 +38,7 @@ module Lograge
     end
 
     def valid?(event)
+      return false unless Lograge::Sql.store_active?
       return false if event.payload[:name]&.match?(Lograge::Sql.query_name_denylist)
 
       # Only store SQL events if `event.duration` is greater than the configured +min_duration+

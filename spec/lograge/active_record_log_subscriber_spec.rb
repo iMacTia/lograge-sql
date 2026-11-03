@@ -13,7 +13,10 @@ RSpec.describe Lograge::ActiveRecordLogSubscriber do
       Lograge::Sql.extract_event = proc {}
       Lograge::Sql.store.clear
       Lograge::Sql.query_name_denylist = Regexp.union([/\ASCHEMA\z/, /\ASolidCable::/])
+      RequestStore.begin!
     end
+
+    after { RequestStore.end! }
 
     context 'with keep_default_active_record_log not set' do
       before do
@@ -95,6 +98,29 @@ RSpec.describe Lograge::ActiveRecordLogSubscriber do
       it 'apply filter to sql payload' do
         log_subscriber.sql(event)
         expect(query_filter).to have_received(:call).with('foo')
+      end
+    end
+
+    context 'outside of a request' do
+      before do
+        allow(Rails).to receive_message_chain('application.config.lograge_sql.keep_default_active_record_log') { true }
+        RequestStore.end!
+      end
+
+      it 'does not store the event' do
+        log_subscriber.sql(event)
+        expect(Lograge::Sql.store[:lograge_sql_queries]).to be_nil
+      end
+    end
+
+    context 'within a request' do
+      before do
+        allow(Rails).to receive_message_chain('application.config.lograge_sql.keep_default_active_record_log') { true }
+      end
+
+      it 'stores the event' do
+        log_subscriber.sql(event)
+        expect(Lograge::Sql.store[:lograge_sql_queries]).not_to be_nil
       end
     end
 
