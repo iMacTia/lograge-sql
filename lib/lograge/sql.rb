@@ -34,6 +34,17 @@ module Lograge
         Lograge::ActiveRecordLogSubscriber.attach_to(:active_record)
       end
 
+      # Whether SQL events can be stored right now.
+      # Only a logged request drains the store, so with RequestStore events are stored only while a request
+      # is being processed: queries from Sidekiq jobs, Action Cable workers or other background threads
+      # would otherwise pile up in their thread forever.
+      # @return [Boolean]
+      def store_active?
+        return true unless defined?(RequestStore) && RequestStore.respond_to?(:active?)
+
+        RequestStore.active?
+      end
+
       # Gets the store, preferring RequestStore if the gem is found.
       # @return [Hash, Thread] the RequestStore or the current Thread.
       def store
